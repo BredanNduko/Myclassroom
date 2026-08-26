@@ -6,33 +6,33 @@ import db from './models/db';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
+const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5174';
 
 app.use(helmet());
-app.use(cors({ origin: 'http://localhost:5173', credentials: true }));
+app.use(cors({ origin: FRONTEND_URL, credentials: true }));
 app.use(express.json());
 app.use('/uploads', express.static('backend/uploads'));
 
 async function start() {
   try {
     await db.init();
-    (global as any).db = db;  // Use db wrapper, not raw DB
+    (global as any).db = db;
     console.log('Database initialized');
   } catch (error) {
     console.error('Failed to initialize database:', error);
     process.exit(1);
   }
 
-  // Load routes using require (CommonJS)
-  const authRoute = require('./routes/auth');
-  const studentsRoute = require('./routes/students');
-  const lecturersRoute = require('./routes/lecturers');
-  const classesRoute = require('./routes/classes');
-  const notesRoute = require('./routes/notes');
-  const assignmentsRoute = require('./routes/assignments');
-  const announcementsRoute = require('./routes/announcements');
-  const todosRoute = require('./routes/todos');
-  const evaluationsRoute = require('./routes/evaluations');
-  const filesRoute = require('./routes/files');
+  const authRoute = await import('./routes/auth');
+  const studentsRoute = await import('./routes/students');
+  const lecturersRoute = await import('./routes/lecturers');
+  const classesRoute = await import('./routes/classes');
+  const notesRoute = await import('./routes/notes');
+  const assignmentsRoute = await import('./routes/assignments');
+  const announcementsRoute = await import('./routes/announcements');
+  const todosRoute = await import('./routes/todos');
+  const evaluationsRoute = await import('./routes/evaluations');
+  const filesRoute = await import('./routes/files');
 
   app.use('/api/auth', authRoute.default);
   app.use('/api/students', studentsRoute.default);

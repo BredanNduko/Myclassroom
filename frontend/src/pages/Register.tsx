@@ -18,7 +18,7 @@ export default function Register() {
     setError('');
     setLoading(true);
     try { await register(email, password, name, role); }
-    catch (err: any) { setError(err.response?.data?.error || 'Registration failed'); }
+    catch (err) { setError((err as Error)?.message || 'Registration failed'); }
     finally { setLoading(false); }
   };
 

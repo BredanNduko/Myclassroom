@@ -1,6 +1,5 @@
 import express from 'express';
 import multer from 'multer';
-import path from 'path';
 import type { Request, Response } from 'express';
 import { body, validationResult } from 'express-validator';
 import { authMiddleware, roleMiddleware } from '../middleware/auth';

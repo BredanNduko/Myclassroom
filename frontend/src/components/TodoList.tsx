@@ -41,7 +41,7 @@ export default function TodoList() {
         <div className="flex flex-col sm:flex-row gap-3">
           <input type="text" value={newTodo} onChange={e => setNewTodo(e.target.value)} onKeyDown={e => e.key === 'Enter' && addTodo()} placeholder="What needs to be done?" className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none" />
           <input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} className="px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none" />
-          <select value={priority} onChange={e => setPriority(e.target.value as any)} className="px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none">
+          <select value={priority} onChange={e => setPriority(e.target.value as 'low' | 'medium' | 'high')} className="px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none">
             <option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>
           </select>
           <button onClick={addTodo} className="px-6 py-3 bg-primary-600 hover:bg-primary-700 text-white font-medium rounded-lg transition flex items-center gap-2"><PlusCircle size={20} /> Add</button>

@@ -17,7 +17,7 @@ export default function Login() {
     setError('');
     setLoading(true);
     try { await login(email, password, role); }
-    catch (err: any) { setError(err.response?.data?.error || 'Login failed'); }
+    catch (err) { setError((err as Error)?.message || 'Login failed'); }
     finally { setLoading(false); }
   };
 

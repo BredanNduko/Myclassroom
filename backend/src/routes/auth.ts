@@ -2,7 +2,6 @@ import express from 'express';
 import { body, validationResult } from 'express-validator';
 import type { Request, Response } from 'express';
 import { generateId, hashPassword, comparePassword, generateToken, verifyToken } from '../utils/auth';
-import Database from '../models/database';
 
 const router = express.Router();
 
@@ -55,7 +54,7 @@ router.post('/login', [
 
     const db = (global as any).db;
     let query = 'SELECT * FROM users WHERE email = ?';
-    let params: any[] = [email];
+    const params: any[] = [email];
     if (role) {
       query += ' AND role = ?';
       params.push(role);

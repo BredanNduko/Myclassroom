@@ -8,8 +8,6 @@ async function seed() {
   await db.init();
   console.log('Database initialized');
 
-  const database = db.getDB();
-
   // Default demo accounts
   const users = [
     {
@@ -30,13 +28,13 @@ async function seed() {
 
   for (const user of users) {
     try {
-      const existing = database.prepare('SELECT id FROM users WHERE email = ?').get(user.email);
+      const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(user.email);
       if (existing) {
         console.log(`User ${user.email} already exists`);
         continue;
       }
       const hashedPassword = await hashPassword(user.password);
-      database.prepare(`
+      db.prepare(`
         INSERT INTO users (id, email, password, name, role)
         VALUES (?, ?, ?, ?, ?)
       `).run(user.id, user.email, hashedPassword, user.name, user.role);

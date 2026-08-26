@@ -14,14 +14,16 @@ myclassroom/
 │   │   ├── utils/       # Auth utilities
 │   │   └── index.ts     # Entry point
 │   └── package.json
-├── frontend/         # Flutter mobile app
-│   ├── lib/
-│   │   ├── models/          # Data models
-│   │   ├── services/        # API & Auth services
-│   │   ├── screens/         # App screens
-│   │   ├── widgets/         # Reusable widgets
-│   │   └── main.dart        # Entry point
-│   └── pubspec.yaml
+├── frontend/         # React + Vite + TypeScript + Tailwind CSS
+│   ├── src/
+│   │   ├── components/  # Reusable UI components
+│   │   ├── pages/       # App pages
+│   │   ├── services/    # API & Auth services
+│   │   ├── context/     # React context providers
+│   │   ├── types/       # TypeScript interfaces
+│   │   └── main.tsx     # Entry point
+│   ├── index.html
+│   └── package.json
 └── README.md
 ```
 
@@ -69,18 +71,17 @@ API endpoints:
 - `PUT /api/todos/:id/complete` - Mark todo complete
 - `GET /api/evaluations/class/:id` - Get evaluations
 
-## Frontend Setup (Flutter)
+## Frontend Setup (React + Vite)
 
 ```bash
 cd frontend
-flutter pub get
-flutter run
+npm install
+npm run dev
 ```
 
-**Important:** Update the backend URL in `lib/services/api_service.dart`:
-```dart
-static const String baseUrl = 'http://YOUR_IP:3001/api';
-```
+Frontend runs on http://localhost:5173
+
+**Important:** The backend URL is configured in `frontend/src/services/api.ts`:
 
 For Android emulator: `http://10.0.2.2:3001/api` (maps to host localhost:3001)
 For iOS simulator: `http://localhost:3001/api`
@@ -110,11 +111,12 @@ Uses SQLite (`backend/data/myclassroom.db`) with tables:
 - Express Validator
 
 **Frontend**
-- Flutter (Dart)
-- Provider state management
-- HTTP client
-- SharedPreferences for token storage
-- Material Design 3
+- React 18 + Vite 4 + TypeScript
+- Tailwind CSS 3
+- React Router v6
+- Axios for HTTP client
+- Lucide React icons
+- date-fns for date formatting
 
 ## Future Enhancements
 
