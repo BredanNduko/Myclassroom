@@ -6,9 +6,10 @@ import ClassCard from '../components/ClassCard';
 import NotesBrowser from '../components/NotesBrowser';
 import AssignmentsList from '../components/AssignmentsList';
 import TodoList from '../components/TodoList';
-import { PlusCircle, BookOpen, ClipboardList, CheckSquare, Users, Clock, MapPin } from 'lucide-react';
+import ClassUpdates from '../components/ClassUpdates';
+import { BookOpen, ClipboardList, CheckSquare, Users, Clock, MapPin, Bell, FileText } from 'lucide-react';
 
-type Tab = 'classes' | 'available' | 'notes' | 'assignments' | 'todos';
+type Tab = 'classes' | 'available' | 'updates' | 'notes' | 'assignments' | 'todos';
 
 function AvailableClasses({ classes, onEnroll }: { classes: Class[], onEnroll: () => void }) {
   const [enrollingId, setEnrollingId] = useState<string | null>(null);
@@ -81,7 +82,8 @@ export default function StudentDashboard() {
    const tabs = [
      { id: 'classes', label: 'My Classes', icon: BookOpen },
      { id: 'available', label: 'Browse Classes', icon: BookOpen },
-     { id: 'notes', label: 'Notes', icon: PlusCircle },
+     { id: 'updates', label: 'Updates', icon: Bell },
+     { id: 'notes', label: 'Notes', icon: FileText },
      { id: 'assignments', label: 'Assignments', icon: ClipboardList },
      { id: 'todos', label: 'To-Do', icon: CheckSquare },
    ] as const;
@@ -122,6 +124,7 @@ export default function StudentDashboard() {
                      <AvailableClasses classes={availableClasses} onEnroll={() => { fetchAvailableClasses(); fetchClasses(); }} />
                    </div>
                  )}
+                 {activeTab === 'updates' && <ClassUpdates classes={classes} />}
                  {activeTab === 'notes' && <NotesBrowser classes={classes} />}
                  {activeTab === 'assignments' && <AssignmentsList />}
                  {activeTab === 'todos' && <TodoList />}

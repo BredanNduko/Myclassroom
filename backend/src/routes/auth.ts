@@ -1,6 +1,7 @@
 import express from 'express';
 import { body, validationResult } from 'express-validator';
 import type { Request, Response } from 'express';
+import db from '../models/db';
 import { generateId, hashPassword, comparePassword, generateToken, verifyToken } from '../utils/auth';
 
 const router = express.Router();
@@ -18,7 +19,6 @@ router.post('/register', [
     }
     const { email, password, name, role } = req.body;
 
-    const db = (global as any).db;
     const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
     if (existing) {
       return res.status(400).json({ error: 'Email already registered' });
@@ -52,17 +52,14 @@ router.post('/login', [
     }
     const { email, password, role } = req.body;
 
-    const db = (global as any).db;
-    let query = 'SELECT * FROM users WHERE email = ?';
-    const params: any[] = [email];
-    if (role) {
-      query += ' AND role = ?';
-      params.push(role);
-    }
-    const user = db.prepare(query).get(...params) as any;
+    const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email) as any;
 
     if (!user || !(await comparePassword(password, user.password))) {
-      return res.status(401).json({ error: 'Invalid credentials' });
+      return res.status(401).json({ error: 'Invalid email or password' });
+    }
+    // Only reveal the role mismatch once the password is verified.
+    if (role && role !== user.role) {
+      return res.status(401).json({ error: `This account is registered as a ${user.role}. Switch to "${user.role === 'student' ? 'Student' : 'Lecturer'}" and try again.` });
     }
 
     const token = generateToken(user.id, user.role);
@@ -85,7 +82,6 @@ router.get('/me', (req: Request, res: Response) => {
     return res.status(401).json({ error: 'Invalid token' });
   }
 
-  const db = (global as any).db;
   const user = db.prepare('SELECT id, email, name, role FROM users WHERE id = ?').get(decoded.userId);
   if (!user) {
     return res.status(404).json({ error: 'User not found' });

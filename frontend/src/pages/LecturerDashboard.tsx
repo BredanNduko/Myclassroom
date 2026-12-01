@@ -6,9 +6,10 @@ import ClassManagement from '../components/ClassManagement';
 import AnnouncementSection from '../components/AnnouncementSection';
 import NotesManager from '../components/NotesManager';
 import EvaluationsView from '../components/EvaluationsView';
-import { BookOpen, Bell, FileText, Star } from 'lucide-react';
+import AssignmentsManager from '../components/AssignmentsManager';
+import { BookOpen, Bell, FileText, Star, ClipboardList } from 'lucide-react';
 
-type Tab = 'classes' | 'announcements' | 'notes' | 'evaluations';
+type Tab = 'classes' | 'announcements' | 'notes' | 'assignments' | 'evaluations';
 
 export default function LecturerDashboard() {
   const { user, logout } = useAuth();
@@ -24,6 +25,7 @@ export default function LecturerDashboard() {
     { id: 'classes', label: 'My Classes', icon: BookOpen },
     { id: 'announcements', label: 'Announcements', icon: Bell },
     { id: 'notes', label: 'Notes', icon: FileText },
+    { id: 'assignments', label: 'Assignments', icon: ClipboardList },
     { id: 'evaluations', label: 'Evaluations', icon: Star },
   ] as const;
 
@@ -57,6 +59,7 @@ export default function LecturerDashboard() {
             {activeTab === 'classes' && <ClassManagement classes={classes} onRefresh={fetchClasses} />}
             {activeTab === 'announcements' && <AnnouncementSection classes={classes} onClassUpdate={() => setRefreshKey(k => k+1)} />}
             {activeTab === 'notes' && <NotesManager classes={classes} onRefresh={() => setRefreshKey(k => k+1)} />}
+            {activeTab === 'assignments' && <AssignmentsManager classes={classes} />}
             {activeTab === 'evaluations' && <EvaluationsView classes={classes} refreshKey={refreshKey} />}
           </main>
         </div>

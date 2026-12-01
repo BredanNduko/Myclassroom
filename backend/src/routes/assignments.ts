@@ -1,16 +1,19 @@
 import express from 'express';
-import multer from 'multer';
 import { body, validationResult } from 'express-validator';
 import type { Request, Response } from 'express';
 import { authMiddleware, roleMiddleware } from '../middleware/auth';
 import { generateId } from '../utils/auth';
 import db from '../models/db';
+import { canAccessClass } from '../middleware/classAccess';
+import { upload } from '../middleware/upload';
 
 const router = express.Router();
-const upload = multer({ dest: 'backend/uploads/' });
 
 router.get('/class/:classId', authMiddleware, (req: Request, res: Response) => {
   const { classId } = req.params;
+  if (!canAccessClass(req.user!, classId)) {
+    return res.status(403).json({ error: 'You do not have access to this class' });
+  }
 
   const assignments = db.prepare(`
     SELECT a.*, u.name as lecturerName,
@@ -73,6 +76,9 @@ router.post('/:id/submit', authMiddleware, roleMiddleware('student'), upload.sin
   if (!assignment) {
     return res.status(404).json({ error: 'Assignment not found' });
   }
+  if (!canAccessClass(req.user!, assignment.classId)) {
+    return res.status(403).json({ error: 'Not enrolled in this class' });
+  }
 
   let filePath = null;
   if (req.file) {
@@ -83,7 +89,7 @@ router.post('/:id/submit', authMiddleware, roleMiddleware('student'), upload.sin
     .get(assignmentId, studentId);
 
   if (existing) {
-    db.prepare('UPDATE assignment_submissions SET filePath = ?, submittedAt = datetime("now") WHERE id = ?')
+    db.prepare("UPDATE assignment_submissions SET filePath = ?, submittedAt = datetime('now') WHERE id = ?")
       .run(filePath, existing.id);
     res.json({ message: 'Assignment resubmitted successfully' });
   } else {
@@ -107,10 +113,53 @@ router.get('/my/pending', authMiddleware, roleMiddleware('student'), (req: Reque
     LEFT JOIN assignment_submissions s ON a.id = s.assignmentId AND s.studentId = ?
     WHERE ce.studentId = ?
       AND (s.id IS NULL OR s.grade IS NULL)
-    ORDER BY a.dueDate ASC
+    ORDER BY a.dueDate IS NULL, a.dueDate ASC
   `).all(studentId, studentId);
 
   res.json({ assignments: pending });
+});
+
+// Lecturer: see who has submitted an assignment, and grade it.
+router.get('/:id/submissions', authMiddleware, roleMiddleware('lecturer'), (req: Request, res: Response) => {
+  const { id } = req.params;
+  const assignment = db.prepare('SELECT id FROM assignments WHERE id = ? AND lecturerId = ?').get(id, req.user!.userId);
+  if (!assignment) {
+    return res.status(404).json({ error: 'Assignment not found or unauthorized' });
+  }
+
+  const submissions = db.prepare(`
+    SELECT s.id, s.studentId, s.submittedAt, s.grade, s.feedback, (s.filePath IS NOT NULL) as hasFile,
+      u.name as studentName, u.email as studentEmail
+    FROM assignment_submissions s
+    JOIN users u ON s.studentId = u.id
+    WHERE s.assignmentId = ?
+    ORDER BY s.submittedAt DESC
+  `).all(id);
+
+  res.json({ submissions });
+});
+
+router.put('/submissions/:submissionId/grade', authMiddleware, roleMiddleware('lecturer'), [
+  body('grade').trim().notEmpty(),
+  body('feedback').optional().isString(),
+], (req: Request, res: Response) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({ errors: errors.array() });
+  }
+  const { submissionId } = req.params;
+  const owned = db.prepare(`
+    SELECT s.id FROM assignment_submissions s
+    JOIN assignments a ON s.assignmentId = a.id
+    WHERE s.id = ? AND a.lecturerId = ?
+  `).get(submissionId, req.user!.userId);
+  if (!owned) {
+    return res.status(404).json({ error: 'Submission not found or unauthorized' });
+  }
+
+  db.prepare('UPDATE assignment_submissions SET grade = ?, feedback = ? WHERE id = ?')
+    .run(req.body.grade, req.body.feedback || null, submissionId);
+  res.json({ message: 'Submission graded' });
 });
 
 export default router;

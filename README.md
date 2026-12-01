@@ -33,7 +33,8 @@ myclassroom/
 - Browse and enroll in available classes
 - View enrolled classes with schedule/location info
 - Access class notes organized by class
-- Track pending assignments with due dates
+- Track pending assignments with due dates and submit work (with or without a file)
+- Read class announcements and rate each class anonymously
 - Personal todo list with priorities
 - Clean, intuitive Material Design UI
 
@@ -42,50 +43,87 @@ myclassroom/
 - Set class schedule, location, and semester
 - Upload notes (title, description, files)
 - Post announcements with priority levels
+- Set assignments, see who submitted, and grade with feedback
 - View teaching evaluation statistics
 - Dashboard organized by tabs
 
-## Backend Setup (Node.js)
+## Running locally
+
+**1. Backend** (http://localhost:3001)
 
 ```bash
 cd backend
+cp .env.example .env
 npm install
+npm run seed     # optional: demo accounts student@demo.com / lecturer@demo.com, password demo123
 npm run dev
 ```
 
-Backend runs on http://localhost:3001
-
-API endpoints:
-- `POST /api/auth/register` - Register user (role: student|lecturer)
-- `POST /api/auth/login` - Login
-- `GET /api/auth/me` - Get current user
-- `GET /api/classes/my` - Get user's classes
-- `POST /api/classes` - Create class (lecturer only)
-- `POST /api/students/classes` - Enroll in class
-- `GET /api/notes/class/:id` - Get notes for class
-- `POST /api/notes` - Upload note (lecturer only)
-- `POST /api/announcements` - Create announcement (lecturer only)
-- `GET /api/assignments/my/pending` - Get pending assignments
-- `GET /api/todos` - Get todo list
-- `POST /api/todos` - Create todo
-- `PUT /api/todos/:id/complete` - Mark todo complete
-- `GET /api/evaluations/class/:id` - Get evaluations
-
-## Frontend Setup (React + Vite)
+**2. Frontend** (http://localhost:5173)
 
 ```bash
 cd frontend
+cp .env.example .env   # VITE_API_URL=http://localhost:3001/api
 npm install
 npm run dev
 ```
 
-Frontend runs on http://localhost:5173
+For a phone or emulator, point `VITE_API_URL` at your machine instead
+(Android emulator: `http://10.0.2.2:3001/api`; real device: `http://<your-LAN-IP>:3001/api`)
+and add that origin to the backend's `FRONTEND_URL`.
 
-**Important:** The backend URL is configured in `frontend/src/services/api.ts`:
+### Environment variables
 
-For Android emulator: `http://10.0.2.2:3001/api` (maps to host localhost:3001)
-For iOS simulator: `http://localhost:3001/api`
-For real device: Use your computer's local IP (e.g., `http://192.168.1.5:3001/api`)
+| Where | Variable | Default | Notes |
+|---|---|---|---|
+| backend | `PORT` | `3001` | |
+| backend | `JWT_SECRET` | dev-only value | **Required** when `NODE_ENV=production` |
+| backend | `FRONTEND_URL` | `http://localhost:5173,http://localhost:5174` | Comma-separated CORS allow-list |
+| backend | `DB_PATH` | `./data/myclassroom.db` | `:memory:` for throwaway runs |
+| backend | `UPLOAD_DIR` | `./uploads` | Note and assignment files (max 20 MB each) |
+| frontend | `VITE_API_URL` | `http://localhost:3001/api` | Must include `/api` |
+
+### Tests
+
+```bash
+cd backend && npm test        # API tests on an in-memory database
+cd frontend && npm run lint && npm run build
+```
+
+CI (`.github/workflows/ci.yml`) runs both on every push and pull request.
+
+## Deploying
+
+- **Frontend → Vercel.** Import the repo, set **Root Directory** to `frontend`, and add
+  `VITE_API_URL=https://<your-api-host>/api`. `frontend/vercel.json` handles SPA routing.
+- **Backend → Render** (or any host with a persistent disk). The API keeps SQLite on disk,
+  so it does not suit Vercel's serverless functions. `render.yaml` is a ready Blueprint:
+  it provisions a 1 GB disk for the database and uploads and generates `JWT_SECRET`.
+  Set `FRONTEND_URL` to your Vercel URL.
+
+## API
+
+All routes are under `/api`. Everything except register/login/health needs `Authorization: Bearer <token>`.
+
+| Method | Route | Who |
+|---|---|---|
+| POST | `/auth/register`, `/auth/login` | anyone |
+| GET | `/auth/me` | any user |
+| GET / POST / PUT / DELETE | `/lecturers[/:id]` | lecturer: own classes |
+| GET | `/classes/available`, `/classes/my` | student |
+| POST / DELETE | `/students[/:classId]` | student: enroll / drop |
+| GET | `/notes/class/:classId`, `/notes/:id/download` | class members |
+| POST / DELETE | `/notes[/:id]` | lecturer (multipart, field `file`) |
+| GET | `/announcements/class/:classId` | class members |
+| POST / DELETE | `/announcements[/:id]` | lecturer (`title`, `content`, `priority`) |
+| GET | `/assignments/class/:classId` | class members |
+| POST / DELETE | `/assignments[/:id]` | lecturer |
+| POST | `/assignments/:id/submit` | enrolled student (optional `file`) |
+| GET | `/assignments/my/pending` | student |
+| GET | `/assignments/:id/submissions` | lecturer |
+| PUT | `/assignments/submissions/:id/grade` | lecturer (`grade`, `feedback`) |
+| GET / POST | `/todos`, PUT `/todos/:id/complete`, DELETE `/todos/:id` | student |
+| GET / POST | `/evaluations/class/:classId` | student: own rating · lecturer: all, anonymous |
 
 ## Database
 
@@ -104,7 +142,7 @@ Uses SQLite (`backend/data/myclassroom.db`) with tables:
 
 **Backend**
 - Express.js + TypeScript
--SQLite (better-sqlite3)
+- SQLite via sql.js (pure WebAssembly, no native build step)
 - JWT authentication
 - Bcrypt password hashing
 - Multer file uploads

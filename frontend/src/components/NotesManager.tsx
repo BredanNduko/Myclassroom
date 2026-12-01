@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Class, Note } from '../types';
-import { apiService } from '../services/api';
+import { apiService, errorMessage } from '../services/api';
 import { FileText, Trash2, Download, PlusCircle, Calendar } from 'lucide-react';
 
 interface Props { classes: Class[]; onRefresh?: () => void; }
@@ -12,6 +12,7 @@ export default function NotesManager({ classes, onRefresh }: Props) {
   const [showForm, setShowForm] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [file, setFile] = useState<File | null>(null);
 
   useEffect(() => { if (selectedClassId) fetchNotes(selectedClassId); else setNotes([]); }, [selectedClassId, onRefresh]);
 
@@ -26,12 +27,13 @@ export default function NotesManager({ classes, onRefresh }: Props) {
     formData.append('classId', selectedClassId);
     formData.append('title', title);
     formData.append('description', description);
+    if (file) formData.append('file', file);
     try {
       setUploading(true);
       await apiService.Notes.create(formData);
-      setShowForm(false); setTitle(''); setDescription('');
+      setShowForm(false); setTitle(''); setDescription(''); setFile(null);
       fetchNotes(selectedClassId); onRefresh?.();
-    } catch (error) { console.error('Failed:', error); alert('Failed to upload note'); }
+    } catch (error) { console.error('Failed:', error); alert(errorMessage(error, 'Failed to upload note')); }
     finally { setUploading(false); }
   };
 
@@ -58,13 +60,15 @@ export default function NotesManager({ classes, onRefresh }: Props) {
                     <div className="space-y-4">
                       <div><label className="block text-sm font-medium text-gray-700 mb-1">Title</label><input type="text" value={title} onChange={e => setTitle(e.target.value)} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none" required /></div>
                       <div><label className="block text-sm font-medium text-gray-700 mb-1">Description (optional)</label><textarea value={description} onChange={e => setDescription(e.target.value)} rows={2} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none resize-none" /></div>
+                      <div><label className="block text-sm font-medium text-gray-700 mb-1">File (optional, max 20 MB)</label><input type="file" onChange={e => setFile(e.target.files?.[0] ?? null)} className="block w-full text-sm text-gray-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-primary-50 file:text-primary-700 hover:file:bg-primary-100" /></div>
                       <div className="flex gap-2">
                         <button type="submit" disabled={uploading} className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg font-medium disabled:opacity-50">{uploading ? 'Uploading...' : 'Upload Note'}</button>
-                        <button type="button" onClick={() => { setShowForm(false); setTitle(''); setDescription(''); }} className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg font-medium hover:bg-gray-50">Cancel</button>
+                        <button type="button" onClick={() => { setShowForm(false); setTitle(''); setDescription(''); setFile(null); }} className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg font-medium hover:bg-gray-50">Cancel</button>
                       </div>
                     </div>
                   </form>
                 )}
+                {notes.length === 0 && !showForm && <p className="text-gray-500 text-sm">No notes for this class yet.</p>}
                 <div className="space-y-2">
                   {notes.map((note) => (
                     <div key={note.id} className="border rounded-lg p-4 hover:shadow-md transition">
@@ -76,10 +80,11 @@ export default function NotesManager({ classes, onRefresh }: Props) {
                             {note.description && <p className="text-sm text-gray-600 mt-1">{note.description}</p>}
                             <div className="flex items-center gap-3 text-xs text-gray-500 mt-2">
                               <span className="flex items-center gap-1"><Calendar size={12} />{new Date(note.createdAt).toLocaleDateString()}</span>
+                              {note.fileName && <span>{note.fileName}</span>}
                             </div>
                           </div>
                         </div>
-                        {note.filePath && <button onClick={() => window.open(`/api/notes/${note.id}/download`, '_blank')} className="ml-3 p-2 text-primary-600 hover:bg-primary-50 rounded-lg" title="Download"><Download size={18} /></button>}
+                        {!!note.hasFile && <button onClick={() => apiService.Notes.download(note.id, note.fileName).catch((e) => alert(errorMessage(e, 'Download failed')))} className="ml-3 p-2 text-primary-600 hover:bg-primary-50 rounded-lg" title="Download"><Download size={18} /></button>}
                         <button onClick={() => deleteNote(note.id)} className="ml-2 p-2 text-gray-400 hover:text-red-500 rounded-lg" title="Delete"><Trash2 size={16} /></button>
                       </div>
                     </div>

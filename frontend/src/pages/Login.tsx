@@ -1,3 +1,4 @@
+import { errorMessage } from '../services/api';
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Link, Navigate } from 'react-router-dom';
@@ -17,7 +18,7 @@ export default function Login() {
     setError('');
     setLoading(true);
     try { await login(email, password, role); }
-    catch (err) { setError((err as Error)?.message || 'Login failed'); }
+    catch (err) { setError(errorMessage(err, 'Login failed')); }
     finally { setLoading(false); }
   };
 

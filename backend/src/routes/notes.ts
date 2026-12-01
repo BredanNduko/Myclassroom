@@ -1,19 +1,24 @@
 import express from 'express';
-import multer from 'multer';
+import fs from 'fs';
 import type { Request, Response } from 'express';
 import { body, validationResult } from 'express-validator';
 import { authMiddleware, roleMiddleware } from '../middleware/auth';
 import { generateId } from '../utils/auth';
 import db from '../models/db';
+import { canAccessClass } from '../middleware/classAccess';
+import { upload } from '../middleware/upload';
 
 const router = express.Router();
-const upload = multer({ dest: 'backend/uploads/' });
 
 router.get('/class/:classId', authMiddleware, (req: Request, res: Response) => {
   const { classId } = req.params;
+  if (!canAccessClass(req.user!, classId)) {
+    return res.status(403).json({ error: 'You do not have access to this class' });
+  }
 
   const notes = db.prepare(`
-    SELECT n.*, u.name as lecturerName
+    SELECT n.id, n.classId, n.lecturerId, n.title, n.description, n.fileName, n.fileSize,
+      n.mimeType, n.createdAt, (n.filePath IS NOT NULL) as hasFile, u.name as lecturerName
     FROM notes n
     JOIN users u ON n.lecturerId = u.id
     WHERE n.classId = ?
@@ -71,11 +76,13 @@ router.delete('/:id', authMiddleware, (req: Request, res: Response) => {
     return res.status(404).json({ error: 'Note not found' });
   }
 
-  if (role === 'lecturer' && note.lecturerId !== userId) {
+  // Only the lecturer who posted a note may delete it (students used to be able to delete any note).
+  if (role !== 'lecturer' || note.lecturerId !== userId) {
     return res.status(403).json({ error: 'Unauthorized' });
   }
 
   db.prepare('DELETE FROM notes WHERE id = ?').run(id);
+  if (note.filePath) fs.unlink(note.filePath, () => undefined);
 
   res.json({ message: 'Note deleted successfully' });
 });
@@ -86,6 +93,12 @@ router.get('/:id/download', authMiddleware, (req: Request, res: Response) => {
   const note = db.prepare('SELECT * FROM notes WHERE id = ?').get(id) as any;
   if (!note || !note.filePath) {
     return res.status(404).json({ error: 'File not found' });
+  }
+  if (!canAccessClass(req.user!, note.classId)) {
+    return res.status(403).json({ error: 'You do not have access to this class' });
+  }
+  if (!fs.existsSync(note.filePath)) {
+    return res.status(404).json({ error: 'File is no longer available' });
   }
 
   res.download(note.filePath, note.fileName);

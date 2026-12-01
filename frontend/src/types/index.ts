@@ -23,7 +23,7 @@ export interface Note {
   title: string;
   description?: string;
   fileName?: string;
-  filePath?: string;
+  hasFile?: number;
   fileSize?: number;
   mimeType?: string;
   lecturerName?: string;
@@ -43,6 +43,17 @@ export interface Assignment {
   isOverdue?: number;
   grade?: string;
   className?: string;
+}
+
+export interface Submission {
+  id: string;
+  studentId: string;
+  studentName: string;
+  studentEmail: string;
+  submittedAt: string;
+  grade?: string | null;
+  feedback?: string | null;
+  hasFile: number;
 }
 
 export interface Todo {
@@ -69,8 +80,7 @@ export interface Announcement {
 export interface Evaluation {
   id: string;
   classId: string;
-  studentId: string;
-  studentName?: string;
+  studentId?: string;
   rating: number;
   feedback?: string;
   submittedAt: string;

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Class, Note } from '../types';
-import { apiService } from '../services/api';
+import { apiService, errorMessage } from '../services/api';
 import { FileText, Download, Calendar } from 'lucide-react';
 
 interface Props { classes: Class[]; }
@@ -46,7 +46,7 @@ export default function NotesBrowser({ classes }: Props) {
                       {note.description && <p className="text-sm text-gray-600 mt-1 line-clamp-2">{note.description}</p>}
                       <div className="flex items-center gap-4 text-xs text-gray-500 mt-3"><span className="flex items-center gap-1"><Calendar size={12} />{new Date(note.createdAt).toLocaleDateString()}</span><span>by {note.lecturerName}</span></div>
                     </div>
-                    {note.filePath && <button onClick={() => apiService.Notes.download(note.id)} className="ml-3 p-2 text-primary-600 hover:bg-primary-50 rounded-lg" title="Download"><Download size={18} /></button>}
+                    {!!note.hasFile && <button onClick={() => apiService.Notes.download(note.id, note.fileName).catch((e) => alert(errorMessage(e, 'Download failed')))} className="ml-3 p-2 text-primary-600 hover:bg-primary-50 rounded-lg" title="Download"><Download size={18} /></button>}
                   </div>
                 </div>
               ))}

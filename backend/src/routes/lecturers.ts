@@ -45,7 +45,7 @@ router.put('/:id', authMiddleware, roleMiddleware('lecturer'), (req: Request, re
   const { name, code, schedule, location, semester } = req.body;
   const lecturerId = req.user!.userId;
 
-  const existing = db.prepare('SELECT id FROM classes WHERE id = ? AND lecturerId = ?')
+  const existing = db.prepare('SELECT * FROM classes WHERE id = ? AND lecturerId = ?')
     .get(id, lecturerId);
   if (!existing) {
     return res.status(404).json({ error: 'Class not found or unauthorized' });
@@ -54,7 +54,14 @@ router.put('/:id', authMiddleware, roleMiddleware('lecturer'), (req: Request, re
   db.prepare(`
     UPDATE classes SET name = ?, code = ?, schedule = ?, location = ?, semester = ?
     WHERE id = ?
-  `).run(name, code, schedule, location, semester, id);
+  `).run(
+    name ?? existing.name,
+    code ?? existing.code,
+    schedule ?? existing.schedule,
+    location ?? existing.location,
+    semester ?? existing.semester,
+    id,
+  );
 
   res.json({ message: 'Class updated successfully' });
 });

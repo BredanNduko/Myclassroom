@@ -9,11 +9,22 @@ const router = express.Router();
 
 router.get('/class/:classId', authMiddleware, (req: Request, res: Response) => {
   const { classId } = req.params;
+  const { userId, role } = req.user!;
 
+  if (role === 'student') {
+    const mine = db.prepare('SELECT * FROM evaluations WHERE classId = ? AND studentId = ?').all(classId, userId);
+    return res.json({ evaluations: mine });
+  }
+
+  const owns = db.prepare('SELECT id FROM classes WHERE id = ? AND lecturerId = ?').get(classId, userId);
+  if (!owns) {
+    return res.status(403).json({ error: 'You do not teach this class' });
+  }
+
+  // Evaluations are shown to lecturers anonymously.
   const evaluations = db.prepare(`
-    SELECT e.*, u.name as studentName
+    SELECT e.id, e.classId, e.rating, e.feedback, e.submittedAt
     FROM evaluations e
-    JOIN users u ON e.studentId = u.id
     WHERE e.classId = ?
     ORDER BY e.submittedAt DESC
   `).all(classId);
@@ -43,7 +54,7 @@ router.post('/class/:classId', authMiddleware, roleMiddleware('student'), [
     .get(classId, studentId);
 
   if (existing) {
-    db.prepare('UPDATE evaluations SET rating = ?, feedback = ?, submittedAt = datetime("now") WHERE id = ?')
+    db.prepare("UPDATE evaluations SET rating = ?, feedback = ?, submittedAt = datetime('now') WHERE id = ?")
       .run(rating, feedback || '', existing.id);
     res.json({ message: 'Evaluation updated' });
   } else {
