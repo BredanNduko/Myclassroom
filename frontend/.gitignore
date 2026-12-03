@@ -6,3 +6,8 @@ build
 .env
 .env.local
 .env.*.local
+
+# tsc -b build info and emitted config
+*.tsbuildinfo
+vite.config.d.ts
+vite.config.js
