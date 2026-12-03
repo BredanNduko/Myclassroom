@@ -1,4 +1,5 @@
 import axios, { type AxiosResponse } from 'axios';
+import type { GradedSubmission, RosterStudent } from '../types';
 
 /**
  * Backend base URL. Set VITE_API_URL in frontend/.env (see .env.example) or in your
@@ -49,6 +50,8 @@ export const apiService = {
     login: (email: string, password: string, role?: 'student' | 'lecturer') => api.post('/auth/login', { email, password, role }).then((r: AxiosResponse) => r.data),
     register: (email: string, password: string, name: string, role: string) => api.post('/auth/register', { email, password, name, role }).then((r: AxiosResponse) => r.data),
     getUser: () => api.get('/auth/me').then((r: AxiosResponse) => r.data.user),
+    updateProfile: (name: string) => api.put('/auth/me', { name }).then((r: AxiosResponse) => r.data.user),
+    changePassword: (currentPassword: string, newPassword: string) => api.put('/auth/password', { currentPassword, newPassword }).then((r: AxiosResponse) => r.data),
   },
   Classes: {
     getAvailable: () => api.get('/classes/available').then((r: AxiosResponse) => r.data.classes),
@@ -59,6 +62,7 @@ export const apiService = {
     deleteClass: (id: string) => api.delete(`/lecturers/${id}`),
     enroll: (classId: string) => api.post('/students', { classId }),
     drop: (classId: string) => api.delete(`/students/${classId}`),
+    getRoster: (classId: string) => api.get(`/lecturers/${classId}/students`).then((r: AxiosResponse) => r.data as { students: RosterStudent[]; assignmentCount: number }),
   },
   Notes: {
     getByClass: (classId: string) => api.get(`/notes/class/${classId}`).then((r: AxiosResponse) => r.data.notes),
@@ -76,6 +80,8 @@ export const apiService = {
     create: (data: Record<string, unknown>) => api.post('/assignments', data),
     delete: (id: string) => api.delete(`/assignments/${id}`),
     getPending: () => api.get('/assignments/my/pending').then((r: AxiosResponse) => r.data.assignments),
+    getGraded: () => api.get('/assignments/my/graded').then((r: AxiosResponse) => r.data.submissions as GradedSubmission[]),
+    downloadSubmission: (submissionId: string, fileName = 'submission') => downloadFile(`/assignments/submissions/${submissionId}/download`, fileName),
     submit: (id: string, file?: File) => {
       const form = new FormData();
       if (file) form.append('file', file);

@@ -35,6 +35,8 @@ myclassroom/
 - Access class notes organized by class
 - Track pending assignments with due dates and submit work (with or without a file)
 - Read class announcements and rate each class anonymously
+- See grades and lecturer feedback for every marked assignment, with an average
+- Change display name and password under **Account**
 - Personal todo list with priorities
 - Clean, intuitive Material Design UI
 
@@ -43,7 +45,8 @@ myclassroom/
 - Set class schedule, location, and semester
 - Upload notes (title, description, files)
 - Post announcements with priority levels
-- Set assignments, see who submitted, and grade with feedback
+- Set assignments, see who submitted, download their files, and grade with feedback
+- View each class roster with how many assignments each student has handed in
 - View teaching evaluation statistics
 - Dashboard organized by tabs
 
@@ -108,8 +111,10 @@ All routes are under `/api`. Everything except register/login/health needs `Auth
 | Method | Route | Who |
 |---|---|---|
 | POST | `/auth/register`, `/auth/login` | anyone |
-| GET | `/auth/me` | any user |
+| GET / PUT | `/auth/me` | any user (PUT updates `name`) |
+| PUT | `/auth/password` | any user (`currentPassword`, `newPassword`) |
 | GET / POST / PUT / DELETE | `/lecturers[/:id]` | lecturer: own classes |
+| GET | `/lecturers/:id/students` | lecturer: class roster |
 | GET | `/classes/available`, `/classes/my` | student |
 | POST / DELETE | `/students[/:classId]` | student: enroll / drop |
 | GET | `/notes/class/:classId`, `/notes/:id/download` | class members |
@@ -119,7 +124,8 @@ All routes are under `/api`. Everything except register/login/health needs `Auth
 | GET | `/assignments/class/:classId` | class members |
 | POST / DELETE | `/assignments[/:id]` | lecturer |
 | POST | `/assignments/:id/submit` | enrolled student (optional `file`) |
-| GET | `/assignments/my/pending` | student |
+| GET | `/assignments/my/pending`, `/assignments/my/graded` | student |
+| GET | `/assignments/submissions/:id/download` | the submitting student or the lecturer |
 | GET | `/assignments/:id/submissions` | lecturer |
 | PUT | `/assignments/submissions/:id/grade` | lecturer (`grade`, `feedback`) |
 | GET / POST | `/todos`, PUT `/todos/:id/complete`, DELETE `/todos/:id` | student |

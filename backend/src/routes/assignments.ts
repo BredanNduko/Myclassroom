@@ -1,4 +1,5 @@
 import express from 'express';
+import fs from 'fs';
 import { body, validationResult } from 'express-validator';
 import type { Request, Response } from 'express';
 import { authMiddleware, roleMiddleware } from '../middleware/auth';
@@ -80,23 +81,30 @@ router.post('/:id/submit', authMiddleware, roleMiddleware('student'), upload.sin
     return res.status(403).json({ error: 'Not enrolled in this class' });
   }
 
-  let filePath = null;
-  if (req.file) {
-    filePath = req.file.path;
-  }
+  const filePath = req.file ? req.file.path : null;
+  const fileName = req.file ? req.file.originalname : null;
 
-  const existing = db.prepare('SELECT id FROM assignment_submissions WHERE assignmentId = ? AND studentId = ?')
+  const existing = db.prepare('SELECT id, filePath, grade FROM assignment_submissions WHERE assignmentId = ? AND studentId = ?')
     .get(assignmentId, studentId);
 
   if (existing) {
-    db.prepare("UPDATE assignment_submissions SET filePath = ?, submittedAt = datetime('now') WHERE id = ?")
-      .run(filePath, existing.id);
-    res.json({ message: 'Assignment resubmitted successfully' });
+    if (existing.grade) {
+      return res.status(409).json({ error: 'This assignment has already been graded' });
+    }
+    if (filePath) {
+      // Replace the old file; a resubmission without a file keeps the previous one.
+      if (existing.filePath) fs.unlink(existing.filePath, () => undefined);
+      db.prepare("UPDATE assignment_submissions SET filePath = ?, fileName = ?, submittedAt = datetime('now') WHERE id = ?")
+        .run(filePath, fileName, existing.id);
+    } else {
+      db.prepare("UPDATE assignment_submissions SET submittedAt = datetime('now') WHERE id = ?").run(existing.id);
+    }
+    res.json({ message: 'Assignment resubmitted successfully', submissionId: existing.id });
   } else {
     const submissionId = generateId();
-    db.prepare('INSERT INTO assignment_submissions (id, assignmentId, studentId, filePath) VALUES (?, ?, ?, ?)')
-      .run(submissionId, assignmentId, studentId, filePath);
-    res.status(201).json({ message: 'Assignment submitted successfully' });
+    db.prepare('INSERT INTO assignment_submissions (id, assignmentId, studentId, filePath, fileName) VALUES (?, ?, ?, ?, ?)')
+      .run(submissionId, assignmentId, studentId, filePath, fileName);
+    res.status(201).json({ message: 'Assignment submitted successfully', submissionId });
   }
 });
 
@@ -119,6 +127,42 @@ router.get('/my/pending', authMiddleware, roleMiddleware('student'), (req: Reque
   res.json({ assignments: pending });
 });
 
+// Student: graded work with marks and feedback, newest first.
+router.get('/my/graded', authMiddleware, roleMiddleware('student'), (req: Request, res: Response) => {
+  const graded = db.prepare(`
+    SELECT s.id as submissionId, s.grade, s.feedback, s.submittedAt, s.fileName,
+      a.id as assignmentId, a.title, a.points, a.dueDate, c.name as className, c.code as classCode
+    FROM assignment_submissions s
+    JOIN assignments a ON s.assignmentId = a.id
+    JOIN classes c ON a.classId = c.id
+    WHERE s.studentId = ? AND s.grade IS NOT NULL
+    ORDER BY s.submittedAt DESC
+  `).all(req.user!.userId);
+
+  res.json({ submissions: graded });
+});
+
+// Download a submitted file: the student who submitted it, or the assignment's lecturer.
+router.get('/submissions/:submissionId/download', authMiddleware, (req: Request, res: Response) => {
+  const sub = db.prepare(`
+    SELECT s.filePath, s.fileName, s.studentId, a.lecturerId
+    FROM assignment_submissions s JOIN assignments a ON s.assignmentId = a.id
+    WHERE s.id = ?
+  `).get(req.params.submissionId);
+
+  if (!sub || !sub.filePath) {
+    return res.status(404).json({ error: 'File not found' });
+  }
+  const { userId } = req.user!;
+  if (userId !== sub.studentId && userId !== sub.lecturerId) {
+    return res.status(403).json({ error: 'Unauthorized' });
+  }
+  if (!fs.existsSync(sub.filePath)) {
+    return res.status(404).json({ error: 'File is no longer available' });
+  }
+  res.download(sub.filePath, sub.fileName || 'submission');
+});
+
 // Lecturer: see who has submitted an assignment, and grade it.
 router.get('/:id/submissions', authMiddleware, roleMiddleware('lecturer'), (req: Request, res: Response) => {
   const { id } = req.params;
@@ -128,7 +172,7 @@ router.get('/:id/submissions', authMiddleware, roleMiddleware('lecturer'), (req:
   }
 
   const submissions = db.prepare(`
-    SELECT s.id, s.studentId, s.submittedAt, s.grade, s.feedback, (s.filePath IS NOT NULL) as hasFile,
+    SELECT s.id, s.studentId, s.submittedAt, s.grade, s.feedback, s.fileName, (s.filePath IS NOT NULL) as hasFile,
       u.name as studentName, u.email as studentEmail
     FROM assignment_submissions s
     JOIN users u ON s.studentId = u.id

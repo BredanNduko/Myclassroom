@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Login from './pages/Login';
+import Landing from './pages/Landing';
 import Register from './pages/Register';
 import StudentDashboard from './pages/StudentDashboard';
 import LecturerDashboard from './pages/LecturerDashboard';
@@ -22,7 +23,8 @@ function AppRoutes() {
       <Route path="/register" element={user ? <Navigate to={user.role === 'student' ? '/student' : '/lecturer'} replace /> : <Register />} />
       <Route path="/student" element={<ProtectedRoute allowedRoles={['student']}><StudentDashboard /></ProtectedRoute>} />
       <Route path="/lecturer" element={<ProtectedRoute allowedRoles={['lecturer']}><LecturerDashboard /></ProtectedRoute>} />
-      <Route path="*" element={<Navigate to={user ? (user.role === 'student' ? '/student' : '/lecturer') : '/login'} replace />} />
+      <Route path="/" element={user ? <Navigate to={user.role === 'student' ? '/student' : '/lecturer'} replace /> : <Landing />} />
+      <Route path="*" element={<Navigate to={user ? (user.role === 'student' ? '/student' : '/lecturer') : '/'} replace />} />
     </Routes>
   );
 }

@@ -66,6 +66,28 @@ router.put('/:id', authMiddleware, roleMiddleware('lecturer'), (req: Request, re
   res.json({ message: 'Class updated successfully' });
 });
 
+// Class roster: enrolled students with how much work they have handed in.
+router.get('/:id/students', authMiddleware, roleMiddleware('lecturer'), (req: Request, res: Response) => {
+  const { id } = req.params;
+  const owns = db.prepare('SELECT id FROM classes WHERE id = ? AND lecturerId = ?').get(id, req.user!.userId);
+  if (!owns) {
+    return res.status(404).json({ error: 'Class not found or unauthorized' });
+  }
+
+  const students = db.prepare(`
+    SELECT u.id, u.name, u.email, e.enrolledAt,
+      (SELECT COUNT(*) FROM assignment_submissions s JOIN assignments a ON s.assignmentId = a.id
+        WHERE a.classId = e.classId AND s.studentId = u.id) as submissions
+    FROM class_enrollments e
+    JOIN users u ON e.studentId = u.id
+    WHERE e.classId = ?
+    ORDER BY u.name COLLATE NOCASE
+  `).all(id);
+
+  const assignmentCount = (db.prepare('SELECT COUNT(*) as n FROM assignments WHERE classId = ?').get(id) as any).n;
+  res.json({ students, assignmentCount });
+});
+
 router.delete('/:id', authMiddleware, roleMiddleware('lecturer'), (req: Request, res: Response) => {
   const { id } = req.params;
   const lecturerId = req.user!.userId;

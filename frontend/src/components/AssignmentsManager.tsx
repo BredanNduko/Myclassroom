@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Assignment, Class, Submission } from '../types';
 import { apiService, errorMessage } from '../services/api';
-import { ClipboardList, PlusCircle, Trash2, Calendar, Users, ChevronDown, ChevronUp, CheckCircle } from 'lucide-react';
+import { ClipboardList, PlusCircle, Trash2, Calendar, Users, ChevronDown, ChevronUp, CheckCircle, Download } from 'lucide-react';
 
 interface Props { classes: Class[]; }
 
@@ -145,7 +145,12 @@ function GradeRow({ submission, points, onSaved }: { submission: Submission; poi
     <form onSubmit={save} className="p-4 flex flex-col md:flex-row md:items-center gap-3">
       <div className="flex-1">
         <p className="font-medium text-gray-800 flex items-center gap-2">{submission.studentName}{submission.grade && <CheckCircle size={14} className="text-green-500" />}</p>
-        <p className="text-xs text-gray-500">{submission.studentEmail} · {new Date(submission.submittedAt).toLocaleString()}{submission.hasFile ? ' · file attached' : ''}</p>
+        <p className="text-xs text-gray-500">{submission.studentEmail} · {new Date(submission.submittedAt).toLocaleString()}</p>
+        {!!submission.hasFile && (
+          <button type="button" onClick={() => apiService.Assignments.downloadSubmission(submission.id, submission.fileName ?? undefined).catch((e) => alert(errorMessage(e, 'Download failed')))} className="mt-1 flex items-center gap-1 text-xs text-primary-600 hover:underline">
+            <Download size={12} /> {submission.fileName || 'Download file'}
+          </button>
+        )}
       </div>
       <input required value={grade} onChange={e => setGrade(e.target.value)} placeholder={`Grade / ${points}`} className="w-28 px-3 py-1.5 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary-500" />
       <input value={feedback} onChange={e => setFeedback(e.target.value)} placeholder="Feedback" className="md:w-56 px-3 py-1.5 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary-500" />

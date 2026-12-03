@@ -26,7 +26,19 @@ async function init() {
 
   db.exec('PRAGMA foreign_keys = ON;');
   createTables();
+  migrate();
   save();
+}
+
+/** Additive schema changes for databases created by older versions. */
+function migrate() {
+  const columns = (table: string): string[] => {
+    const res = db.exec(`PRAGMA table_info(${table})`);
+    return res.length ? res[0].values.map((row: any[]) => String(row[1])) : [];
+  };
+  if (!columns('assignment_submissions').includes('fileName')) {
+    db.exec('ALTER TABLE assignment_submissions ADD COLUMN fileName TEXT');
+  }
 }
 
 function createTables() {

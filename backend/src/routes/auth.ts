@@ -2,6 +2,7 @@ import express from 'express';
 import { body, validationResult } from 'express-validator';
 import type { Request, Response } from 'express';
 import db from '../models/db';
+import { authMiddleware } from '../middleware/auth';
 import { generateId, hashPassword, comparePassword, generateToken, verifyToken } from '../utils/auth';
 
 const router = express.Router();
@@ -88,6 +89,37 @@ router.get('/me', (req: Request, res: Response) => {
   }
 
   res.json({ user });
+});
+
+// Update your own profile (display name).
+router.put('/me', authMiddleware, [
+  body('name').trim().isLength({ min: 1, max: 100 }).withMessage('Name is required'),
+], (req: Request, res: Response) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({ errors: errors.array() });
+  }
+  db.prepare('UPDATE users SET name = ? WHERE id = ?').run(req.body.name, req.user!.userId);
+  const user = db.prepare('SELECT id, email, name, role FROM users WHERE id = ?').get(req.user!.userId);
+  res.json({ user });
+});
+
+// Change password: requires the current one.
+router.put('/password', authMiddleware, [
+  body('currentPassword').notEmpty(),
+  body('newPassword').isLength({ min: 6 }).withMessage('New password must be at least 6 characters'),
+], async (req: Request, res: Response) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({ errors: errors.array() });
+  }
+  const user = db.prepare('SELECT id, password FROM users WHERE id = ?').get(req.user!.userId) as any;
+  if (!user || !(await comparePassword(req.body.currentPassword, user.password))) {
+    return res.status(400).json({ error: 'Current password is incorrect' });
+  }
+  const hashed = await hashPassword(req.body.newPassword);
+  db.prepare('UPDATE users SET password = ? WHERE id = ?').run(hashed, user.id);
+  res.json({ message: 'Password updated' });
 });
 
 export default router;

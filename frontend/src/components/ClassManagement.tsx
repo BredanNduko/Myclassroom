@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { Class } from '../types';
 import { apiService } from '../services/api';
-import { BookOpen, Clock, MapPin, Calendar, Plus, Trash2, Edit2, X } from 'lucide-react';
+import { BookOpen, Clock, MapPin, Calendar, Plus, Trash2, Edit2, X, Users } from 'lucide-react';
+import ClassRoster from './ClassRoster';
 
 interface Props { classes: Class[]; onRefresh: () => void; }
 
 export default function ClassManagement({ classes, onRefresh }: Props) {
   const [showModal, setShowModal] = useState(false);
   const [editingClass, setEditingClass] = useState<Class | null>(null);
+  const [rosterClass, setRosterClass] = useState<Class | null>(null);
   const [formData, setFormData] = useState({ name: '', code: '', schedule: '', location: '', semester: 'Current' });
 
   const resetForm = () => { setFormData({ name: '', code: '', schedule: '', location: '', semester: 'Current' }); setEditingClass(null); };
@@ -57,6 +59,7 @@ export default function ClassManagement({ classes, onRefresh }: Props) {
                   <p className="text-sm text-primary-600 font-medium">{cls.code}</p>
                 </div>
                 <div className="flex gap-1">
+                  <button onClick={() => setRosterClass(cls)} className="p-2 text-primary-600 hover:bg-primary-50 rounded-lg" title="Students"><Users size={16} /></button>
                   <button onClick={() => handleEdit(cls)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg" title="Edit"><Edit2 size={16} /></button>
                   <button onClick={() => handleDelete(cls.id)} className="p-2 text-red-600 hover:bg-red-50 rounded-lg" title="Delete"><Trash2 size={16} /></button>
                 </div>
@@ -92,6 +95,7 @@ export default function ClassManagement({ classes, onRefresh }: Props) {
           </div>
         </div>
       )}
+    {rosterClass && <ClassRoster cls={rosterClass} onClose={() => setRosterClass(null)} />}
     </div>
   );
 }

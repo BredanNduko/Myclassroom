@@ -54,6 +54,29 @@ export interface Submission {
   grade?: string | null;
   feedback?: string | null;
   hasFile: number;
+  fileName?: string | null;
+}
+
+export interface GradedSubmission {
+  submissionId: string;
+  assignmentId: string;
+  title: string;
+  points: number;
+  grade: string;
+  feedback?: string | null;
+  submittedAt: string;
+  dueDate?: string | null;
+  fileName?: string | null;
+  className: string;
+  classCode: string;
+}
+
+export interface RosterStudent {
+  id: string;
+  name: string;
+  email: string;
+  enrolledAt: string;
+  submissions: number;
 }
 
 export interface Todo {

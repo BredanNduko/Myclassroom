@@ -141,6 +141,60 @@ test('notes: upload, download with auth, students cannot delete', async () => {
   assert.equal((await call('DELETE', `/api/notes/${noteId}`, lecturer)).status, 200);
 });
 
+test('submission files: upload, download by owner/lecturer only, resubmit without file keeps it', async () => {
+  const a = await call('POST', '/api/assignments', lecturer, { classId, title: 'Essay', points: 20 });
+  const id = a.body.assignmentId;
+
+  const form = new FormData();
+  form.append('file', new Blob(['my essay'], { type: 'text/plain' }), 'essay.txt');
+  const sub = await call('POST', `/api/assignments/${id}/submit`, student, form);
+  assert.equal(sub.status, 201);
+  const subId = sub.body.submissionId;
+
+  const subs = await call('GET', `/api/assignments/${id}/submissions`, lecturer);
+  assert.equal(subs.body.submissions[0].fileName, 'essay.txt');
+
+  const byLecturer = await call('GET', `/api/assignments/submissions/${subId}/download`, lecturer);
+  assert.equal(byLecturer.status, 200);
+  assert.equal(byLecturer.body, 'my essay');
+  assert.match(byLecturer.headers.get('content-disposition') ?? '', /essay\.txt/);
+  assert.equal((await call('GET', `/api/assignments/submissions/${subId}/download`, student)).status, 200);
+  assert.equal((await call('GET', `/api/assignments/submissions/${subId}/download`, outsider)).status, 403);
+
+  assert.equal((await call('POST', `/api/assignments/${id}/submit`, student, new FormData())).status, 200);
+  assert.equal((await call('GET', `/api/assignments/submissions/${subId}/download`, student)).body, 'my essay');
+
+  await call('PUT', `/api/assignments/submissions/${subId}/grade`, lecturer, { grade: '18/20', feedback: 'Strong' });
+  const graded = await call('GET', '/api/assignments/my/graded', student);
+  const essay = graded.body.submissions.find((g: any) => g.assignmentId === id);
+  assert.equal(essay.grade, '18/20');
+  assert.equal(essay.feedback, 'Strong');
+  assert.equal(essay.className, 'Algorithms');
+  assert.equal((await call('POST', `/api/assignments/${id}/submit`, student, new FormData())).status, 409, 'cannot resubmit graded work');
+});
+
+test('class roster lists enrolled students for the owning lecturer only', async () => {
+  const r = await call('GET', `/api/lecturers/${classId}/students`, lecturer);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.students.length, 1);
+  assert.equal(r.body.students[0].email, 'student@test.dev');
+  assert.ok(r.body.students[0].submissions >= 1);
+  assert.equal((await call('GET', `/api/lecturers/${classId}/students`, student)).status, 403);
+});
+
+test('profile and password updates', async () => {
+  const renamed = await call('PUT', '/api/auth/me', outsider, { name: 'Outsider Renamed' });
+  assert.equal(renamed.status, 200);
+  assert.equal(renamed.body.user.name, 'Outsider Renamed');
+  assert.equal((await call('PUT', '/api/auth/me', outsider, { name: '  ' })).status, 400);
+
+  assert.equal((await call('PUT', '/api/auth/password', outsider, { currentPassword: 'wrong', newPassword: 'newpass1' })).status, 400);
+  assert.equal((await call('PUT', '/api/auth/password', outsider, { currentPassword: 'secret123', newPassword: '123' })).status, 400);
+  assert.equal((await call('PUT', '/api/auth/password', outsider, { currentPassword: 'secret123', newPassword: 'newpass1' })).status, 200);
+  assert.equal((await call('POST', '/api/auth/login', undefined, { email: 'outsider@test.dev', password: 'newpass1' })).status, 200);
+  assert.equal((await call('PUT', '/api/auth/me', undefined, { name: 'x' })).status, 401);
+});
+
 test('assignments: create, submit, grade', async () => {
   const a = await call('POST', '/api/assignments', lecturer, { classId, title: 'HW 1', dueDate: '2030-01-01', points: 50 });
   assert.equal(a.status, 201);
