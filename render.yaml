@@ -1,0 +1,25 @@
+# One-click backend deploy on Render (https://render.com) — Blueprint spec.
+# The frontend goes on Vercel; set its VITE_API_URL to this service's URL + /api.
+services:
+  - type: web
+    name: myclassroom-api
+    runtime: node
+    rootDir: backend
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: FRONTEND_URL
+        sync: false # e.g. https://myclassroom.vercel.app
+      - key: DB_PATH
+        value: /var/data/myclassroom.db
+      - key: UPLOAD_DIR
+        value: /var/data/uploads
+    disk:
+      name: myclassroom-data
+      mountPath: /var/data
+      sizeGB: 1

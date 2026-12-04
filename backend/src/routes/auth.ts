@@ -1,6 +1,8 @@
 import express from 'express';
 import { body, validationResult } from 'express-validator';
 import type { Request, Response } from 'express';
+import db from '../models/db';
+import { authMiddleware } from '../middleware/auth';
 import { generateId, hashPassword, comparePassword, generateToken, verifyToken } from '../utils/auth';
 
 const router = express.Router();
@@ -18,7 +20,6 @@ router.post('/register', [
     }
     const { email, password, name, role } = req.body;
 
-    const db = (global as any).db;
     const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
     if (existing) {
       return res.status(400).json({ error: 'Email already registered' });
@@ -52,17 +53,14 @@ router.post('/login', [
     }
     const { email, password, role } = req.body;
 
-    const db = (global as any).db;
-    let query = 'SELECT * FROM users WHERE email = ?';
-    const params: any[] = [email];
-    if (role) {
-      query += ' AND role = ?';
-      params.push(role);
-    }
-    const user = db.prepare(query).get(...params) as any;
+    const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email) as any;
 
     if (!user || !(await comparePassword(password, user.password))) {
-      return res.status(401).json({ error: 'Invalid credentials' });
+      return res.status(401).json({ error: 'Invalid email or password' });
+    }
+    // Only reveal the role mismatch once the password is verified.
+    if (role && role !== user.role) {
+      return res.status(401).json({ error: `This account is registered as a ${user.role}. Switch to "${user.role === 'student' ? 'Student' : 'Lecturer'}" and try again.` });
     }
 
     const token = generateToken(user.id, user.role);
@@ -85,13 +83,43 @@ router.get('/me', (req: Request, res: Response) => {
     return res.status(401).json({ error: 'Invalid token' });
   }
 
-  const db = (global as any).db;
   const user = db.prepare('SELECT id, email, name, role FROM users WHERE id = ?').get(decoded.userId);
   if (!user) {
     return res.status(404).json({ error: 'User not found' });
   }
 
   res.json({ user });
+});
+
+// Update your own profile (display name).
+router.put('/me', authMiddleware, [
+  body('name').trim().isLength({ min: 1, max: 100 }).withMessage('Name is required'),
+], (req: Request, res: Response) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({ errors: errors.array() });
+  }
+  db.prepare('UPDATE users SET name = ? WHERE id = ?').run(req.body.name, req.user!.userId);
+  const user = db.prepare('SELECT id, email, name, role FROM users WHERE id = ?').get(req.user!.userId);
+  res.json({ user });
+});
+
+// Change password: requires the current one.
+router.put('/password', authMiddleware, [
+  body('currentPassword').notEmpty(),
+  body('newPassword').isLength({ min: 6 }).withMessage('New password must be at least 6 characters'),
+], async (req: Request, res: Response) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({ errors: errors.array() });
+  }
+  const user = db.prepare('SELECT id, password FROM users WHERE id = ?').get(req.user!.userId) as any;
+  if (!user || !(await comparePassword(req.body.currentPassword, user.password))) {
+    return res.status(400).json({ error: 'Current password is incorrect' });
+  }
+  const hashed = await hashPassword(req.body.newPassword);
+  db.prepare('UPDATE users SET password = ? WHERE id = ?').run(hashed, user.id);
+  res.json({ message: 'Password updated' });
 });
 
 export default router;

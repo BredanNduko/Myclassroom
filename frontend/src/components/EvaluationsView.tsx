@@ -24,6 +24,8 @@ export default function EvaluationsView({ classes, refreshKey }: Props) {
          const distribution: Record<number, number> = {1:0,2:0,3:0,4:0,5:0};
          data.forEach((e: Evaluation) => { distribution[e.rating]++; });
          setStats({ avg, count: data.length, distribution });
+       } else {
+         setStats({ avg: 0, count: 0, distribution: {1:0,2:0,3:0,4:0,5:0} });
        }
      } catch (error) { console.error('Failed:', error); }
      finally { setLoading(false); }
@@ -75,7 +77,7 @@ export default function EvaluationsView({ classes, refreshKey }: Props) {
                    {evaluations.map((ev) => (
                      <div key={ev.id} className="border rounded-lg p-4 bg-gray-50">
                        <div className="flex items-start justify-between">
-                         <div className="flex items-center gap-2"><User size={16} className="text-gray-500" /><span className="font-medium text-gray-800">{ev.studentName}</span></div>
+                         <div className="flex items-center gap-2"><User size={16} className="text-gray-500" /><span className="font-medium text-gray-800">Anonymous student</span></div>
                          <div className="flex items-center gap-1">{[1,2,3,4,5].map((star) => (<Star key={star} size={14} className={star <= ev.rating ? 'text-yellow-400 fill-current' : 'text-gray-300'} />))}</div>
                        </div>
                        {ev.feedback && <div className="mt-2 flex items-start gap-2 text-gray-600 text-sm"><MessageSquare size={14} className="mt-1 flex-shrink-0" /><p>{ev.feedback}</p></div>}

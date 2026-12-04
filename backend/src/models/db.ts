@@ -2,27 +2,43 @@ import initSqlJs from 'sql.js';
 import path from 'path';
 import fs from 'fs';
 
-const dbPath = path.join(process.cwd(), 'data', 'myclassroom.db');
+const dbPath = process.env.DB_PATH || path.join(process.cwd(), 'data', 'myclassroom.db');
+const inMemory = dbPath === ':memory:';
 
 let db: any = null;
 
 async function init() {
   const SQL = await initSqlJs();
   
-  const dataDir = path.dirname(dbPath);
-  if (!fs.existsSync(dataDir)) {
-    fs.mkdirSync(dataDir, { recursive: true });
+  if (!inMemory) {
+    const dataDir = path.dirname(dbPath);
+    if (!fs.existsSync(dataDir)) {
+      fs.mkdirSync(dataDir, { recursive: true });
+    }
   }
 
-  if (fs.existsSync(dbPath)) {
+  if (!inMemory && fs.existsSync(dbPath)) {
     const fileBuffer = fs.readFileSync(dbPath);
     db = new SQL.Database(fileBuffer);
   } else {
     db = new SQL.Database();
   }
 
+  db.exec('PRAGMA foreign_keys = ON;');
   createTables();
+  migrate();
   save();
+}
+
+/** Additive schema changes for databases created by older versions. */
+function migrate() {
+  const columns = (table: string): string[] => {
+    const res = db.exec(`PRAGMA table_info(${table})`);
+    return res.length ? res[0].values.map((row: any[]) => String(row[1])) : [];
+  };
+  if (!columns('assignment_submissions').includes('fileName')) {
+    db.exec('ALTER TABLE assignment_submissions ADD COLUMN fileName TEXT');
+  }
 }
 
 function createTables() {
@@ -145,9 +161,15 @@ function createTables() {
 }
 
 function save() {
+  if (inMemory) return;
   const data = db.export();
-  const buffer = Buffer.from(data);
-  fs.writeFileSync(dbPath, buffer);
+  fs.writeFileSync(dbPath, Buffer.from(data));
+  // sql.js resets connection-level pragmas on export(), so turn FK enforcement back on.
+  db.exec('PRAGMA foreign_keys = ON;');
+}
+
+function isWrite(sql: string): boolean {
+  return !/^\s*(SELECT|WITH|PRAGMA)\b/i.test(sql);
 }
 
 // Prepare-like API
@@ -168,7 +190,7 @@ function exec(sql: string, params: any[] = []): any[] {
       results.push(stmt.getAsObject());
     }
     stmt.free();
-    save();
+    if (isWrite(sql)) save();
     return results;
   } catch (err) {
     console.error('SQL error:', err);
@@ -182,8 +204,18 @@ function get(sql: string, params: any[] = []): any {
 }
 
 function run(sql: string, params: any[] = []): { changes: number } {
-  exec(sql, params);
-  return { changes: db.getRowsModified() };
+  const stmt = db.prepare(sql);
+  try {
+    if (params.length) stmt.bind(params);
+    stmt.step();
+  } finally {
+    stmt.free();
+  }
+  // Read the change count BEFORE save(): db.export() resets it to 0, which used to make
+  // every UPDATE/DELETE look like it matched nothing and return 404.
+  const changes = db.getRowsModified();
+  save();
+  return { changes };
 }
 
 export default { init, getDB: () => db, prepare, exec, get, run };

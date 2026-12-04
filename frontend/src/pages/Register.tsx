@@ -1,3 +1,4 @@
+import { errorMessage } from '../services/api';
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Link, Navigate } from 'react-router-dom';
@@ -18,7 +19,7 @@ export default function Register() {
     setError('');
     setLoading(true);
     try { await register(email, password, name, role); }
-    catch (err) { setError((err as Error)?.message || 'Registration failed'); }
+    catch (err) { setError(errorMessage(err, 'Registration failed')); }
     finally { setLoading(false); }
   };
 
