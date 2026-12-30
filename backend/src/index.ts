@@ -5,11 +5,6 @@ import { ALLOWED_ORIGINS } from './config';
 const PORT = Number(process.env.PORT) || 3001;
 
 async function start() {
-  if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
-    console.error('JWT_SECRET must be set in production.');
-    process.exit(1);
-  }
-
   try {
     await db.init();
     console.log('Database initialized');

@@ -2,6 +2,8 @@
 
 A full-stack application for managing campus studies. Students can enroll in classes, access notes, track assignments, and manage todo lists. Lecturers can create classes, upload notes, make announcements, and view teaching evaluations.
 
+**[Open the demo](https://bredan-nduko.vercel.app/demo/myclassroom/)**. It runs in your browser, so you can try both the student and the lecturer side.
+
 ## Project Structure
 
 ```
@@ -75,12 +77,16 @@ For a phone or emulator, point `VITE_API_URL` at your machine instead
 (Android emulator: `http://10.0.2.2:3001/api`; real device: `http://<your-LAN-IP>:3001/api`)
 and add that origin to the backend's `FRONTEND_URL`.
 
+### Demo version
+
+`npm run dev:demo` in `frontend/` starts a version that needs no backend and keeps its data in the browser. `npm run build:demo` writes it to `frontend/dist-demo` for any static host.
+
 ### Environment variables
 
 | Where | Variable | Default | Notes |
 |---|---|---|---|
 | backend | `PORT` | `3001` | |
-| backend | `JWT_SECRET` | dev-only value | **Required** when `NODE_ENV=production` |
+| backend | `JWT_SECRET` | random in development | **Required** when `NODE_ENV=production` |
 | backend | `FRONTEND_URL` | `http://localhost:5173,http://localhost:5174` | Comma-separated CORS allow-list |
 | backend | `DB_PATH` | `./data/myclassroom.db` | `:memory:` for throwaway runs |
 | backend | `UPLOAD_DIR` | `./uploads` | Note and assignment files (max 20 MB each) |
@@ -155,9 +161,9 @@ Uses SQLite (`backend/data/myclassroom.db`) with tables:
 - Express Validator
 
 **Frontend**
-- React 18 + Vite 4 + TypeScript
+- React 18 + Vite 7 + TypeScript
 - Tailwind CSS 3
-- React Router v6
+- React Router 7
 - Axios for HTTP client
 - Lucide React icons
 - date-fns for date formatting
@@ -166,13 +172,12 @@ Uses SQLite (`backend/data/myclassroom.db`) with tables:
 
 - Audio note reading (text-to-speech) for students
 - Push notifications for announcements
-- Grade tracking and GPA calculation
+- GPA calculation
 - Calendar view for schedule
 - Dark mode
-- File attachments for assignments
 - Real-time chat/discussion
 
 ## Notes
 
-Backend must be running before starting Flutter app. Default port: 3001.
+Start the backend before the frontend. Default port: 3001.
 Make sure CORS is configured for your frontend URL in production.

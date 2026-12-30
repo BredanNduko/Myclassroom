@@ -18,6 +18,9 @@ import filesRoute from './routes/files';
 export function createApp() {
   const app = express();
 
+  // Hosts such as Render put a proxy in front, so read the visitor's address from its header.
+  app.set('trust proxy', 1);
+
   app.use(helmet());
   app.use(
     cors({

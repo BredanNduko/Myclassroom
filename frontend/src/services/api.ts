@@ -12,6 +12,9 @@ const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
+// The demo build answers requests in the browser, so it needs no server.
+if (__DEMO__) api.defaults.adapter = async (config) => (await import('../demo/server')).demoAdapter(config);
+
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token');
   if (token) config.headers.Authorization = `Bearer ${token}`;

@@ -1,10 +1,14 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Login from './pages/Login';
 import Landing from './pages/Landing';
 import Register from './pages/Register';
 import StudentDashboard from './pages/StudentDashboard';
 import LecturerDashboard from './pages/LecturerDashboard';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import DemoBar from './demo/DemoBar';
+
+// The demo can be hosted in any folder, so it keeps its pages after a # in the address.
+const Router = __DEMO__ ? HashRouter : BrowserRouter;
 
 function ProtectedRoute({ children, allowedRoles }: { children: React.ReactNode, allowedRoles: string[] }) {
   const { user, loading } = useAuth();
@@ -31,10 +35,11 @@ function AppRoutes() {
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <Router>
       <AuthProvider>
         <AppRoutes />
+        {__DEMO__ && <DemoBar />}
       </AuthProvider>
-    </BrowserRouter>
+    </Router>
   );
 }

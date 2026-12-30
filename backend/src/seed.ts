@@ -2,6 +2,11 @@ import { hashPassword } from './utils/auth';
 import db from './models/db';
 
 async function seed() {
+  // Everyone can read these passwords, so they must never exist on a live site.
+  if (process.env.NODE_ENV === 'production') {
+    console.error('The demo accounts are for development only.');
+    process.exit(1);
+  }
   console.log('Seeding database...');
 
   // Initialize database first

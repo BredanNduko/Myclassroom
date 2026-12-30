@@ -1,4 +1,5 @@
 import express from 'express';
+import { rateLimit } from 'express-rate-limit';
 import { body, validationResult } from 'express-validator';
 import type { Request, Response } from 'express';
 import db from '../models/db';
@@ -7,7 +8,17 @@ import { generateId, hashPassword, comparePassword, generateToken, verifyToken }
 
 const router = express.Router();
 
-router.post('/register', [
+/** Slows down password guessing. Successful requests don't count. */
+const attemptLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many attempts. Wait 15 minutes and try again.' },
+});
+
+router.post('/register', attemptLimit, [
   body('email').isEmail().normalizeEmail(),
   body('password').isLength({ min: 6 }),
   body('name').trim().notEmpty(),
@@ -41,7 +52,7 @@ router.post('/register', [
   }
 });
 
-router.post('/login', [
+router.post('/login', attemptLimit, [
   body('email').isEmail().normalizeEmail(),
   body('password').notEmpty(),
   body('role').optional().isIn(['student', 'lecturer']),
@@ -105,7 +116,7 @@ router.put('/me', authMiddleware, [
 });
 
 // Change password: requires the current one.
-router.put('/password', authMiddleware, [
+router.put('/password', authMiddleware, attemptLimit, [
   body('currentPassword').notEmpty(),
   body('newPassword').isLength({ min: 6 }).withMessage('New password must be at least 6 characters'),
 ], async (req: Request, res: Response) => {

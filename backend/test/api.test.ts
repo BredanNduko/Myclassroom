@@ -244,3 +244,11 @@ test('dropping and deleting report success (regression)', async () => {
   assert.equal((await call('DELETE', `/api/students/${classId}`, student)).status, 404);
   assert.equal((await call('DELETE', `/api/lecturers/${classId}`, lecturer)).status, 200);
 });
+
+test('repeated wrong passwords are slowed down', async () => {
+  let last = 0;
+  for (let i = 0; i < 12; i++) {
+    last = (await call('POST', '/api/auth/login', undefined, { email: 'nobody@test.com', password: 'wrong' })).status;
+  }
+  assert.equal(last, 429);
+});

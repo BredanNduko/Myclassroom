@@ -14,7 +14,7 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: FRONTEND_URL
-        sync: false # e.g. https://myclassroom.vercel.app
+        sync: false # e.g. https://your-site.example
       - key: DB_PATH
         value: /var/data/myclassroom.db
       - key: UPLOAD_DIR

@@ -50,6 +50,15 @@ export default function Login() {
             </div>
             <button type="submit" disabled={loading} className="w-full py-3 bg-primary-600 hover:bg-primary-700 text-white font-medium rounded-lg transition disabled:opacity-50">{loading ? 'Signing in...' : 'Sign In'}</button>
           </form>
+          {__DEMO__ && (
+            <div className="mt-6 pt-6 border-t border-gray-200">
+              <p className="text-gray-600 text-center mb-3">Look around the demo as</p>
+              <div className="grid grid-cols-2 gap-3">
+                <button type="button" onClick={() => login('student@demo.myclassroom', 'demo')} className="py-3 border-2 border-primary-200 text-primary-700 font-medium rounded-lg hover:border-primary-500 transition">A student</button>
+                <button type="button" onClick={() => login('lecturer@demo.myclassroom', 'demo')} className="py-3 border-2 border-primary-200 text-primary-700 font-medium rounded-lg hover:border-primary-500 transition">A lecturer</button>
+              </div>
+            </div>
+          )}
           <div className="mt-6 text-center">
             <p className="text-gray-600">Don't have an account? <Link to="/register" className="text-primary-600 hover:underline font-medium">Sign up</Link></p>
           </div>
